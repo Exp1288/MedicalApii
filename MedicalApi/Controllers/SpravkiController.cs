@@ -1,6 +1,8 @@
 ﻿
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using MedicalApi.Models;
+using MedicalApi.Data;
 
 namespace MedicalApi.Controllers
 {
@@ -8,28 +10,29 @@ namespace MedicalApi.Controllers
     [Route("api/[controller]")]
     public class SpravkiController : ControllerBase
     {
-        private static List<Spravka> _spravki = new List<Spravka>();
+        private readonly MedicalDbContext _context;
 
-        public static List<Spravka> GetAllSpravki()
+        public SpravkiController(MedicalDbContext context)
         {
-            return _spravki;
+            _context = context;
         }
 
         // Получить все справки
         [HttpGet]
         [ProducesResponseType(typeof(List<Spravka>), 200)]
-        public List<Spravka> GetAll()
+        public async Task<ActionResult<List<Spravka>>> GetAll()
         {
-            return _spravki;
+            return await _context.Spravki.ToListAsync();
         }
 
         // Получить справку по ID
         [HttpGet("{id}")]
         [ProducesResponseType(typeof(Spravka), 200)]
         [ProducesResponseType(404)]
-        public ActionResult<Spravka> GetById(int id)
+        public async Task<ActionResult<Spravka>> GetById(int id)
         {
-            Spravka? spravka = _spravki.FirstOrDefault(s => s.Id == id);
+            Spravka? spravka = await _context.Spravki
+                .FirstOrDefaultAsync(s => s.Id == id);
 
             if (spravka == null)
                 return NotFound();
@@ -41,28 +44,25 @@ namespace MedicalApi.Controllers
         [HttpPost]
         [ProducesResponseType(typeof(Spravka), 201)]
         [ProducesResponseType(400)]
-        public ActionResult<Spravka> Create(Spravka spravka)
+        public async Task<ActionResult<Spravka>> Create(Spravka spravka)
         {
-            Patient? patient = PatientsController.Patients
-                .FirstOrDefault(p => p.Id == spravka.PatientId);
+            bool patientExists = await _context.Patients
+                .AnyAsync(p => p.Id == spravka.PatientId);
 
-            if (patient == null)
+            if (!patientExists)
                 return BadRequest("Пациент не существует.");
 
-            SpravkaType? type = SpravkaTypesController.Types
-                .FirstOrDefault(t => t.Id == spravka.SpravkaTypeId);
+            SpravkaType? type = await _context.SpravkaTypes
+                .FirstOrDefaultAsync(t => t.Id == spravka.SpravkaTypeId);
 
             if (type == null)
                 return BadRequest("Вид справки не существует.");
 
-            spravka.Id = _spravki.Count == 0
-                ? 1
-                : _spravki.Max(s => s.Id) + 1;
-
             spravka.Name = type.Name;
             spravka.Price = type.Price;
 
-            _spravki.Add(spravka);
+            _context.Spravki.Add(spravka);
+            await _context.SaveChangesAsync();
 
             return CreatedAtAction(
                 nameof(GetById),
@@ -76,21 +76,22 @@ namespace MedicalApi.Controllers
         [ProducesResponseType(typeof(Spravka), 200)]
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
-        public ActionResult<Spravka> Update(int id, Spravka updatedSpravka)
+        public async Task<ActionResult<Spravka>> Update(int id, Spravka updatedSpravka)
         {
-            Spravka? spravka = _spravki.FirstOrDefault(s => s.Id == id);
+            Spravka? spravka = await _context.Spravki
+                .FirstOrDefaultAsync(s => s.Id == id);
 
             if (spravka == null)
                 return NotFound();
 
-            Patient? patient = PatientsController.Patients
-                .FirstOrDefault(p => p.Id == updatedSpravka.PatientId);
+            bool patientExists = await _context.Patients
+                .AnyAsync(p => p.Id == updatedSpravka.PatientId);
 
-            if (patient == null)
+            if (!patientExists)
                 return BadRequest("Пациент не существует.");
 
-            SpravkaType? type = SpravkaTypesController.Types
-                .FirstOrDefault(t => t.Id == updatedSpravka.SpravkaTypeId);
+            SpravkaType? type = await _context.SpravkaTypes
+                .FirstOrDefaultAsync(t => t.Id == updatedSpravka.SpravkaTypeId);
 
             if (type == null)
                 return BadRequest("Вид справки не существует.");
@@ -100,6 +101,8 @@ namespace MedicalApi.Controllers
             spravka.Name = type.Name;
             spravka.Price = type.Price;
 
+            await _context.SaveChangesAsync();
+
             return Ok(spravka);
         }
 
@@ -107,14 +110,16 @@ namespace MedicalApi.Controllers
         [HttpDelete("{id}")]
         [ProducesResponseType(204)]
         [ProducesResponseType(404)]
-        public IActionResult Delete(int id)
+        public async Task<IActionResult> Delete(int id)
         {
-            Spravka? spravka = _spravki.FirstOrDefault(s => s.Id == id);
+            Spravka? spravka = await _context.Spravki
+                .FirstOrDefaultAsync(s => s.Id == id);
 
             if (spravka == null)
                 return NotFound();
 
-            _spravki.Remove(spravka);
+            _context.Spravki.Remove(spravka);
+            await _context.SaveChangesAsync();
 
             return NoContent();
         }

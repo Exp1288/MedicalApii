@@ -1,6 +1,8 @@
 ﻿
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using MedicalApi.Models;
+using MedicalApi.Data;
 
 namespace MedicalApi.Controllers
 {
@@ -8,53 +10,29 @@ namespace MedicalApi.Controllers
     [Route("api/[controller]")]
     public class SpravkaTypesController : ControllerBase
     {
-        public static List<SpravkaType> Types = new List<SpravkaType>
+        private readonly MedicalDbContext _context;
+
+        public SpravkaTypesController(MedicalDbContext context)
         {
-            new SpravkaType
-            {
-                Id = 1,
-                Name = "Справка 083",
-                Price = 100,
-                Description = "Медицинская справка"
-            },
-            new SpravkaType
-            {
-                Id = 2,
-                Name = "Санитарная книжка",
-                Price = 750,
-                Description = "Документ о прохождении медицинского осмотра"
-            },
-            new SpravkaType
-            {
-                Id = 3,
-                Name = "Справка для учебы",
-                Price = 300,
-                Description = "Справка для предоставления в учебное заведение"
-            },
-            new SpravkaType
-            {
-                Id = 4,
-                Name = "Справка для работы",
-                Price = 400,
-                Description = "Медицинская справка для работодателя"
-            }
-        };
+            _context = context;
+        }
 
         // Получить все виды справок
         [HttpGet]
         [ProducesResponseType(typeof(List<SpravkaType>), 200)]
-        public List<SpravkaType> GetAll()
+        public async Task<ActionResult<List<SpravkaType>>> GetAll()
         {
-            return Types;
+            return await _context.SpravkaTypes.ToListAsync();
         }
 
         // Получить вид справки по ID
         [HttpGet("{id}")]
         [ProducesResponseType(typeof(SpravkaType), 200)]
         [ProducesResponseType(404)]
-        public ActionResult<SpravkaType> GetById(int id)
+        public async Task<ActionResult<SpravkaType>> GetById(int id)
         {
-            SpravkaType? type = Types.FirstOrDefault(t => t.Id == id);
+            SpravkaType? type = await _context.SpravkaTypes
+                .FirstOrDefaultAsync(t => t.Id == id);
 
             if (type == null)
                 return NotFound();
@@ -66,16 +44,13 @@ namespace MedicalApi.Controllers
         [HttpPost]
         [ProducesResponseType(typeof(SpravkaType), 201)]
         [ProducesResponseType(400)]
-        public ActionResult<SpravkaType> Create(SpravkaType type)
+        public async Task<ActionResult<SpravkaType>> Create(SpravkaType type)
         {
             if (!IsTypeValid(type))
                 return BadRequest("Название не должно быть пустым, а цена должна быть больше нуля.");
 
-            type.Id = Types.Count == 0
-                ? 1
-                : Types.Max(t => t.Id) + 1;
-
-            Types.Add(type);
+            _context.SpravkaTypes.Add(type);
+            await _context.SaveChangesAsync();
 
             return CreatedAtAction(
                 nameof(GetById),
@@ -89,9 +64,10 @@ namespace MedicalApi.Controllers
         [ProducesResponseType(typeof(SpravkaType), 200)]
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
-        public ActionResult<SpravkaType> Update(int id, SpravkaType updatedType)
+        public async Task<ActionResult<SpravkaType>> Update(int id, SpravkaType updatedType)
         {
-            SpravkaType? type = Types.FirstOrDefault(t => t.Id == id);
+            SpravkaType? type = await _context.SpravkaTypes
+                .FirstOrDefaultAsync(t => t.Id == id);
 
             if (type == null)
                 return NotFound();
@@ -103,6 +79,8 @@ namespace MedicalApi.Controllers
             type.Price = updatedType.Price;
             type.Description = updatedType.Description;
 
+            await _context.SaveChangesAsync();
+
             return Ok(type);
         }
 
@@ -110,14 +88,16 @@ namespace MedicalApi.Controllers
         [HttpDelete("{id}")]
         [ProducesResponseType(204)]
         [ProducesResponseType(404)]
-        public IActionResult Delete(int id)
+        public async Task<IActionResult> Delete(int id)
         {
-            SpravkaType? type = Types.FirstOrDefault(t => t.Id == id);
+            SpravkaType? type = await _context.SpravkaTypes
+                .FirstOrDefaultAsync(t => t.Id == id);
 
             if (type == null)
                 return NotFound();
 
-            Types.Remove(type);
+            _context.SpravkaTypes.Remove(type);
+            await _context.SaveChangesAsync();
 
             return NoContent();
         }
