@@ -16,6 +16,7 @@ public class MedicalDbContext : DbContext
     public DbSet<Spravka> Spravki { get; set; }
     public DbSet<SpravkaType> SpravkaTypes { get; set; }
     public DbSet<Appointment> Appointments { get; set; }
+    public DbSet<Account> Accounts { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -41,5 +42,10 @@ public class MedicalDbContext : DbContext
             .HasOne<Patient>()
             .WithMany()
             .HasForeignKey(a => a.PatientId);
+        
+        // Логин аккаунта уникален
+        modelBuilder.Entity<Account>()
+            .HasIndex(a => a.Username)
+            .IsUnique();
     }
 }

@@ -1,0 +1,45 @@
+using MedicalApi.Data;
+using MedicalApi.Models;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+// Статистика для главврача: сколько справок выписано и на какую сумму
+[ApiController]
+[Route("api/[controller]")]
+public class StatsController : ControllerBase
+{
+    private readonly MedicalDbContext _db;
+
+    public StatsController(MedicalDbContext db)
+    {
+        _db = db;
+    }
+
+    // GET /api/stats
+    [HttpGet]
+    [ProducesResponseType<ClinicStats>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<ClinicStats>> Get()
+    {
+        ClinicStats stats = new ClinicStats
+        {
+            PatientsCount = await _db.Patients.CountAsync(),
+            SpravkiCount = await _db.Spravki.CountAsync(),
+            TotalRevenue = await _db.Spravki.SumAsync(s => s.Price),
+            UpcomingAppointments = await _db.Appointments
+                .CountAsync(a => a.AppointmentDate > DateTime.Now),
+            ByType = await _db.Spravki
+                .GroupBy(s => s.SpravkaTypeId)
+                .Select(g => new SpravkaTypeStats
+                {
+                    SpravkaTypeId = g.Key,
+                    Name = g.Min(s => s.Name),
+                    Count = g.Count(),
+                    Revenue = g.Sum(s => s.Price)
+                })
+                .OrderByDescending(t => t.Revenue)
+                .ToListAsync()
+        };
+
+        return stats;
+    }
+}
